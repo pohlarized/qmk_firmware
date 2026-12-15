@@ -445,8 +445,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
 /* Called whenever layers are modified. */
 layer_state_t layer_state_set_user(layer_state_t state) {
+    uint8_t highest_layer = get_highest_layer(state);
+
+    /* Automatically toggle drag scroll with the control layer. */
+    is_drag_scroll = (highest_layer == LAYER_CONTROL);
+
     /* Set layer colours. */
-    switch (get_highest_layer(state)) {
+    switch (highest_layer) {
         case LAYER_NAV_RIGHT_HANDED:
             rgblight_set_layer_state(RIGHTY_NAV_LAYER_COLOUR, true);
             
