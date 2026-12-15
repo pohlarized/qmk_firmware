@@ -67,7 +67,7 @@ typedef union {
     bool    horizontal_scroll_arrows :1;
     bool    vertical_scroll_arrows :1;
     bool    drag_scroll_mode :1;
-    uint8_t led_brightness: 8;
+    uint8_t led_brightness_reserved :8; // reserved for 4-byte EEPROM layout, brightness lives in rgblight EEPROM
   };
 } user_config_t;
 
@@ -488,7 +488,6 @@ void eeconfig_init_user(void) {
     user_config.horizontal_scroll_arrows = false;   // False = Scroll events, True = left/right arrows.
     user_config.vertical_scroll_arrows = false;     // False = Scroll events, True = up/down arrows.
     user_config.drag_scroll_mode = false;           // Hold to activate.
-    user_config.led_brightness = 4;                 // Brightest mode by default.
 
     for (uint8_t i = 0; i < NUM_GESTURE_DIRECTIONS; i++) {
         gesture_actions[i] = default_gesture_actions[i];
@@ -578,12 +577,10 @@ void keyboard_post_init_user(void) {
     /* Enable the LED layers. */
     rgblight_layers = my_rgb_layers;
 
-    /* Enable RGB lighting for layer indicators. */
+    /* Enable RGB lighting for layer indicators while preserving the brightness
+       loaded from rgblight EEPROM. */
     rgblight_enable_noeeprom();
     rgblight_mode_noeeprom(RGBLIGHT_MODE_STATIC_LIGHT);
-
-    /* Set an initial colour to establish a baseline brightness for the RGB layers. */
-    rgblight_sethsv(0, 0, RGBLIGHT_VAL_STEP * user_config.led_brightness);
 }  
 
 bool process_record_user(uint16_t keycode, keyrecord_t* record) {
@@ -676,21 +673,14 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
             }
             return true;
         case PKC_ADJUST_LED_BRIGHTNESS:
-            /* Increase brightness in RGBLIGHT_VAL_STEP steps. 
+            /* Increase brightness in RGBLIGHT_VAL_STEP steps.
                Go to minimum brightness if the max brightness is hit. */
             if (record->event.pressed) {
-                if( rgblight_get_val() >= RGBLIGHT_VAL_STEP * 4 ) {
-                    rgblight_decrease_val_noeeprom();
-                    rgblight_decrease_val_noeeprom();
-                    rgblight_decrease_val_noeeprom();
-                    user_config.led_brightness = 1;
-                    save_user_config();
-                }
-                else {
-                    rgblight_increase_val_noeeprom();
-                    user_config.led_brightness += 1;
-                    save_user_config();
-                }
+                uint8_t current_val = rgblight_get_val();
+                uint8_t next_val    = (current_val >= RGBLIGHT_VAL_STEP * 4)
+                                          ? RGBLIGHT_VAL_STEP
+                                          : (uint8_t)MIN((uint16_t)current_val + RGBLIGHT_VAL_STEP, RGBLIGHT_VAL_STEP * 4);
+                rgblight_sethsv(0, 0, next_val);
 
                 dprintf("Adjusted LED brightness. Current brightness = %d/255\n", rgblight_get_val());
             }

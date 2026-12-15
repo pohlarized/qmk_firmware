@@ -39,7 +39,7 @@
         "led_count": 2,
         "default": {
             "sat": 0,
-            "val": 0
+            "val": 252
         },
         "layers": {
             "enabled": true,
