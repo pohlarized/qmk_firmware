@@ -430,8 +430,8 @@ const uint16_t PROGMEM pointing_device_gestures[NUM_GESTURE_DIRECTIONS] =
 /* Keymap. */
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     // Base layer with all of the mouse-related stuff for everyday use.
-    [LAYER_NAV_RIGHT_HANDED] = LAYOUT(  MS_BTN4, MS_BTN5, PKC_DRAG_SCROLL, MS_BTN2, 
-                                        MS_BTN1, MS_BTN3, 
+    [LAYER_NAV_RIGHT_HANDED] = LAYOUT(  MS_BTN4, MS_BTN3, PKC_DRAG_SCROLL, MS_BTN5,
+                                        MS_BTN1, MS_BTN2,
                                         PKC_GESTURE, PKC_TGL_CONTROL ),
     // Mirror-image of right-handed layout for lefties.
     [LAYER_NAV_LEFT_HANDED] = LAYOUT(   MS_BTN2, PKC_DRAG_SCROLL, MS_BTN4, MS_BTN5, 
@@ -1111,7 +1111,8 @@ report_mouse_t pointing_device_task_user(report_mouse_t mouse_report) {
 
             switch (mode) {
                 case WHEEL_MODE_V_SCROLL:
-                    process_wheel_scroll(&mouse_report, 0, delta, deadzone_distance, tick, suppress);
+                    /* Negate delta to invert vertical scroll across hi-res and low-res paths. */
+                    process_wheel_scroll(&mouse_report, 0, -delta, deadzone_distance, tick, suppress);
                     break;
                 case WHEEL_MODE_H_SCROLL:
                     process_wheel_scroll(&mouse_report, 1, delta, deadzone_distance, tick, suppress);
