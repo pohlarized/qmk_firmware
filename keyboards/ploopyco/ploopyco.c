@@ -18,7 +18,12 @@
 
 #include "ploopyco.h"
 #include "analog.h"
+#include "wait.h"
 #include "opt_encoder.h"
+
+#ifdef OS_DETECTION_ENABLE
+#    include "os_detection.h"
+#endif
 
 // for legacy support
 #if defined(OPT_DEBOUNCE) && !defined(PLOOPY_SCROLL_DEBOUNCE)
@@ -51,6 +56,12 @@
 #ifndef PLOOPY_DRAGSCROLL_DIVISOR_V
 #    define PLOOPY_DRAGSCROLL_DIVISOR_V 8.0
 #endif
+#ifndef PLOOPY_DRAGSCROLL_DIVISOR_MACOS
+/* macOS treats every reported scroll unit as a whole line, unlike Windows and
+ * Linux which use hi-res scrolling, so drag-scroll needs a much coarser
+ * divisor there to stop it flying. */
+#    define PLOOPY_DRAGSCROLL_DIVISOR_MACOS 32.0
+#endif
 #ifndef ENCODER_BUTTON_ROW
 #    define ENCODER_BUTTON_ROW 0
 #endif
@@ -59,7 +70,7 @@
 #endif
 
 keyboard_config_t keyboard_config;
-uint16_t          dpi_array[] = PLOOPY_DPI_OPTIONS;
+uint16_t dpi_array[] = PLOOPY_DPI_OPTIONS;
 #define DPI_OPTION_SIZE ARRAY_SIZE(dpi_array)
 
 // Trackball State
@@ -138,11 +149,31 @@ void cycle_dpi(void) {
     pointing_device_set_cpi(dpi_array[keyboard_config.dpi_config]);
 }
 
+/* Drag-scroll speed divisors. These are weak so a keymap can override them to
+   read a runtime-configured speed (see the A+ default keymap). */
+__attribute__((weak)) float ploopy_dragscroll_divisor_h(void) {
+    return PLOOPY_DRAGSCROLL_DIVISOR_H;
+}
+__attribute__((weak)) float ploopy_dragscroll_divisor_v(void) {
+    return PLOOPY_DRAGSCROLL_DIVISOR_V;
+}
+__attribute__((weak)) float ploopy_dragscroll_divisor_macos(void) {
+    return PLOOPY_DRAGSCROLL_DIVISOR_MACOS;
+}
+
 report_mouse_t pointing_device_task_kb(report_mouse_t mouse_report) {
-    mouse_report = pointing_device_task_user(mouse_report);
     if (is_drag_scroll) {
-        scroll_accumulated_h += (float)mouse_report.x / PLOOPY_DRAGSCROLL_DIVISOR_H;
-        scroll_accumulated_v += (float)mouse_report.y / PLOOPY_DRAGSCROLL_DIVISOR_V;
+        float divisor_h = ploopy_dragscroll_divisor_h();
+        float divisor_v = ploopy_dragscroll_divisor_v();
+#ifdef OS_DETECTION_ENABLE
+        if (detected_host_os() == OS_MACOS) {
+            divisor_h = ploopy_dragscroll_divisor_macos();
+            divisor_v = ploopy_dragscroll_divisor_macos();
+        }
+#endif
+
+        scroll_accumulated_h += (float)mouse_report.x / divisor_h;
+        scroll_accumulated_v += (float)mouse_report.y / divisor_v;
 
         // Assign integer parts of accumulated scroll values to the mouse report
         mouse_report.h = (int8_t)scroll_accumulated_h;
@@ -164,6 +195,8 @@ report_mouse_t pointing_device_task_kb(report_mouse_t mouse_report) {
         mouse_report.y = 0;
     }
 
+    mouse_report = pointing_device_task_user(mouse_report);
+
     return mouse_report;
 }
 
@@ -180,12 +213,9 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
     }
 #endif
 
-    if (!process_record_user(keycode, record)) {
-        return false;
-    }
-
     if (keycode == DPI_CONFIG && record->event.pressed) {
         cycle_dpi();
+        dprintf( "ploopyco.c: cycle_dpi() called, current DPI is %d\n", keyboard_config.dpi_config);
     }
 
     if (keycode == DRAG_SCROLL) {
@@ -198,15 +228,15 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
 #endif
     }
 
+    if (!process_record_user(keycode, record)) {
+        return false;
+    }
+
     return true;
 }
 
 // Hardware Setup
 void keyboard_pre_init_kb(void) {
-    // debug_enable  = true;
-    // debug_matrix  = true;
-    // debug_mouse   = true;
-    // debug_encoder = true;
 
     /* Ground all output pins connected to ground. This provides additional
      * pathways to ground. If you're messing with this, know this: driving ANY
@@ -236,6 +266,12 @@ void pointing_device_init_kb(void) {
         eeconfig_init_kb();
     }
     pointing_device_set_cpi(dpi_array[keyboard_config.dpi_config]);
+
+    pointing_device_init_user();
+}
+
+void keyboard_post_init_kb(void) {
+    keyboard_post_init_user();
 }
 
 void eeconfig_init_kb(void) {

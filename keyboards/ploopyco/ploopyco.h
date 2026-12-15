@@ -35,7 +35,15 @@ enum ploopy_keycodes {
     DRAG_SCROLL,
 };
 
+bool is_drag_scroll;
+
 bool encoder_update_user(uint8_t index, bool clockwise);
 bool encoder_update_kb(uint8_t index, bool clockwise);
 void toggle_drag_scroll(void);
 void cycle_dpi(void);
+
+/* Drag-scroll speed divisors. Weak defaults return the compile-time constants;
+   a keymap can override them to apply runtime (e.g. VIA-configured) speeds. */
+float ploopy_dragscroll_divisor_h(void);
+float ploopy_dragscroll_divisor_v(void);
+float ploopy_dragscroll_divisor_macos(void);
