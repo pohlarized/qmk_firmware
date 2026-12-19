@@ -430,9 +430,10 @@ const uint16_t PROGMEM pointing_device_gestures[NUM_GESTURE_DIRECTIONS] =
 /* Keymap. */
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     // Base layer with all of the mouse-related stuff for everyday use.
-    [LAYER_NAV_RIGHT_HANDED] = LAYOUT(  MS_BTN4, MS_BTN3, PKC_DRAG_SCROLL, MS_BTN5,
+    // DRAG_SCROLL is hold-only (PLOOPY_DRAGSCROLL_MOMENTARY), unlike PKC_DRAG_SCROLL.
+    [LAYER_NAV_RIGHT_HANDED] = LAYOUT(  MS_BTN4, MS_BTN5, PKC_DRAG_SCROLL, MS_BTN3,
                                         MS_BTN1, MS_BTN2,
-                                        PKC_GESTURE, PKC_TGL_CONTROL ),
+                                        DRAG_SCROLL, PKC_TGL_CONTROL ),
     // Mirror-image of right-handed layout for lefties.
     [LAYER_NAV_LEFT_HANDED] = LAYOUT(   MS_BTN2, PKC_DRAG_SCROLL, MS_BTN4, MS_BTN5, 
                                         MS_BTN3, MS_BTN1, 
