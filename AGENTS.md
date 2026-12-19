@@ -6,7 +6,7 @@ Unless a prompt explicitly names another device, target `ploopyco/aplus/rev2_001
 ## Scope and Static Files
 
 Default edits target layout and feature mapping in `keyboards/ploopyco/aplus/keymaps/default/keymap.c`.
-Also update `keyboards/ploopyco/aplus/rev2_001/via.json` or `keyboards/ploopyco/aplus/keymaps/default/config.h` only when changing custom keycodes, VIA menus, layer counts, or persisted user config.
+Also update `keyboards/ploopyco/aplus/rev2_001/via.json` whenever a change affects VIA-exposed controls (see VIA Policy below), and update `keyboards/ploopyco/aplus/keymaps/default/config.h` only when changing layer counts or persisted user config.
 
 Treat these files as static hardware/platform code. Do not modify them unless explicitly requested:
 
@@ -51,4 +51,11 @@ The matrix is `1 x 8` direct-pin. `LAYOUT(...)` argument order does **not** matc
 - **Gestures:** `pointing_device_gestures[]` is intentionally all `KC_NO`. Runtime actions execute in `pointing_device_gestures_trigger()` using `gesture_actions[0..7]` (`E`, `SE`, `S`, `SW`, `W`, `NW`, `N`, `NE`) and `run_gesture_action()`.
 - **Scroll wheels and drag scroll:** Wheel 0 is left (`TMAG5273 D0`) and wheel 1 is right (`D1`). `keymap.c` overrides weak `ploopy_dragscroll_divisor_{h,v,macos}()` from `ploopyco.c` so runtime speeds (stored `x100`) and `scroll_speed_preset` apply. Scroll, zoom modifier, gesture chords, and drag-scroll divisors branch on `detected_host_os()`.
 - **RGB indicators:** 2 WS2812 LEDs use `RGBLIGHT_LAYERS_RETAIN_VAL` and `RGBLIGHT_VAL_STEP 63` (4 brightness steps). Layer colors live in RAM for VIA editing, `OPTION_CHANGED_LAYER_COLOUR` stays in flash, and brightness persists in rgblight EEPROM (not `user_config_t.led_brightness_reserved`).
+
+## VIA Policy
+
+- **Custom JSON required:** This firmware already requires loading the custom definition at `keyboards/ploopyco/aplus/rev2_001/via.json`. Do not avoid editing `via.json` or skipping VIA integration to preserve stock compatibility.
+- **Support VIA by default:** Add VIA support (`via.json` and `via_custom_value_command_kb()`) for new custom keycodes, options, and configurable behaviors whenever feasible.
+- **Flag VIA issues:** When a requested change would cause significant problems or limitations with VIA, state the conflict and impact explicitly.
+- **Announce JSON reloads:** Whenever an edit requires loading a new definition into VIA (changes to `via.json` menus, options, custom keycodes, value IDs, or layer count), state explicitly in the response that the updated JSON must be reloaded in VIA.
 
