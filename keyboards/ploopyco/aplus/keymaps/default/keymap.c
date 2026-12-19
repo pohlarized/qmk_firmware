@@ -33,10 +33,11 @@ uint32_t last_scroll_time = 0;
 
 /* Layer lighting. The user-selectable layer colours live in RAM so they can be
    changed from VIA; the blinky-only colour stays in flash. */
-rgblight_segment_t righty_nav_layer_colour[] = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_NAVBLUE} );
-rgblight_segment_t lefty_nav_layer_colour[]  = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_NAVGREEN} );
-rgblight_segment_t control_layer_colour[]    = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_RED} );
-rgblight_segment_t gesture_layer_colour[]    = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_GESTUREYELLOW} );
+rgblight_segment_t righty_nav_layer_colour[]  = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_NAVBLUE} );
+rgblight_segment_t lefty_nav_layer_colour[]   = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_NAVGREEN} );
+rgblight_segment_t drag_scroll_layer_colour[] = RGBLIGHT_LAYER_SEGMENTS( {0, 2, 180, 78, 81} );
+rgblight_segment_t control_layer_colour[]     = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_RED} );
+rgblight_segment_t gesture_layer_colour[]     = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_GESTUREYELLOW} );
 const rgblight_segment_t PROGMEM option_changed_layer_colour[] = RGBLIGHT_LAYER_SEGMENTS( {0, 2, HSV_OPTIONCHANGED} );
 
 /* Lighting layer definitions. Later layers take precedence, so these
@@ -44,6 +45,7 @@ const rgblight_segment_t PROGMEM option_changed_layer_colour[] = RGBLIGHT_LAYER_
 const rgblight_segment_t* const PROGMEM my_rgb_layers[] = RGBLIGHT_LAYERS_LIST(
     righty_nav_layer_colour,
     lefty_nav_layer_colour,
+    drag_scroll_layer_colour,
     control_layer_colour,
     gesture_layer_colour,
     option_changed_layer_colour
@@ -53,6 +55,7 @@ const rgblight_segment_t* const PROGMEM my_rgb_layers[] = RGBLIGHT_LAYERS_LIST(
 enum {
     RIGHTY_NAV_LAYER_COLOUR = 0,
     LEFTY_NAV_LAYER_COLOUR,
+    DRAG_SCROLL_LAYER_COLOUR,
     CONTROL_LAYER_COLOUR,
     GESTURE_LAYER_COLOUR,
     OPTION_CHANGED_LAYER_COLOUR    
@@ -85,16 +88,17 @@ typedef struct {
     uint8_t sat;
 } layer_colour_t;
 
-#define LAYER_COLOUR_COUNT 4
+#define LAYER_COLOUR_COUNT 5
 static layer_colour_t layer_colours[LAYER_COLOUR_COUNT];
 
 /* Defaults match the historical constants: blue nav, green nav, red control,
-   yellow gesture. */
+   yellow gesture, plus drag scroll (val follows global brightness). */
 static const layer_colour_t default_layer_colours[LAYER_COLOUR_COUNT] = {
     {180, 220}, /* HSV_NAVBLUE */
     {66, 240},  /* HSV_NAVGREEN */
     {0, 255},   /* HSV_RED */
     {10, 250},  /* HSV_GESTUREYELLOW */
+    {180, 78},  /* Drag scroll (HSV 180, 78, 81) */
 };
 
 /* What each scroll wheel does on each layer. The active layer picks the row, so
@@ -254,17 +258,23 @@ static void save_scroll_config(void) {
 
 /* Copy the stored layer colours into the LED segments and request a repaint. */
 static void apply_layer_colours(void) {
-    righty_nav_layer_colour[0].hue = layer_colours[0].hue;
-    righty_nav_layer_colour[0].sat = layer_colours[0].sat;
-    lefty_nav_layer_colour[0].hue  = layer_colours[1].hue;
-    lefty_nav_layer_colour[0].sat  = layer_colours[1].sat;
-    control_layer_colour[0].hue    = layer_colours[2].hue;
-    control_layer_colour[0].sat    = layer_colours[2].sat;
-    gesture_layer_colour[0].hue    = layer_colours[3].hue;
-    gesture_layer_colour[0].sat    = layer_colours[3].sat;
+    righty_nav_layer_colour[0].hue  = layer_colours[0].hue;
+    righty_nav_layer_colour[0].sat  = layer_colours[0].sat;
+    lefty_nav_layer_colour[0].hue   = layer_colours[1].hue;
+    lefty_nav_layer_colour[0].sat   = layer_colours[1].sat;
+    control_layer_colour[0].hue     = layer_colours[2].hue;
+    control_layer_colour[0].sat     = layer_colours[2].sat;
+    gesture_layer_colour[0].hue     = layer_colours[3].hue;
+    gesture_layer_colour[0].sat     = layer_colours[3].sat;
+    drag_scroll_layer_colour[0].hue = layer_colours[4].hue;
+    drag_scroll_layer_colour[0].sat = layer_colours[4].sat;
 
     /* Nudge rgblight to rewrite the layer buffer on its next task. */
     rgblight_set_layer_state(RIGHTY_NAV_LAYER_COLOUR, rgblight_get_layer_state(RIGHTY_NAV_LAYER_COLOUR));
+}
+
+static void sync_drag_scroll_led(void) {
+    rgblight_set_layer_state(DRAG_SCROLL_LAYER_COLOUR, is_drag_scroll);
 }
 
 /* Add custom keycodes for control layer. */
@@ -450,6 +460,7 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 
     /* Automatically toggle drag scroll with the control layer. */
     is_drag_scroll = (highest_layer == LAYER_CONTROL);
+    sync_drag_scroll_led();
 
     /* Set layer colours. */
     switch (highest_layer) {
@@ -667,6 +678,10 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
                 rgblight_set_layer_state(GESTURE_LAYER_COLOUR, false);
             }
             return true; 
+        /* NOTE: Relies on process_record_kb() in ploopyco.c updating is_drag_scroll first. */
+        case DRAG_SCROLL:
+            sync_drag_scroll_led();
+            return true;
         case PKC_DRAG_SCROLL:
             if( user_config.drag_scroll_mode ) {
                 if (record->event.pressed) {
@@ -677,6 +692,7 @@ bool process_record_user(uint16_t keycode, keyrecord_t* record) {
             else {
                 is_drag_scroll = record->event.pressed;
             }
+            sync_drag_scroll_led();
             return true;
         case PKC_ADJUST_LED_BRIGHTNESS:
             /* Increase brightness in RGBLIGHT_VAL_STEP steps.
